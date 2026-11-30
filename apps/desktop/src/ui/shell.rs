@@ -47,6 +47,7 @@ use super::input::{InputColors, InputEvent, TextInput};
 use super::kit;
 use super::kit::QuietButton as _;
 use super::landscape::{Blend, HeaderCache, header_landscape, sun_at};
+use super::text_area::TextArea;
 use crate::fixtures::Moment;
 use crate::model::activity::FeedInput;
 use crate::model::attachments::{Control as FileControl, file_controls};
@@ -270,7 +271,7 @@ pub struct ShellView {
     palette: Palette,
     painted_hue: Hue,
     landscape: HeaderCache,
-    quick_add: Entity<TextInput>,
+    quick_add: Entity<TextArea>,
     quick_draft: quick_add::Draft,
     quick_list_dismissed: bool,
     quick_focus: quick_pickers::Controls,
@@ -417,7 +418,8 @@ impl ShellView {
         let palette = theme::palette_with_material(theme, shell.room.hue, material);
         let placeholder = shell.room.quick_add_placeholder.clone();
         let quick_add = cx.new(|cx| {
-            let mut input = TextInput::new(placeholder, quick_add_colors(&palette), cx);
+            let mut input = TextArea::new(placeholder, quick_add_colors(&palette), cx);
+            input.single = true;
             if let Some(t) = typed {
                 input.set_text(t.to_string(), cx);
             }
@@ -1776,13 +1778,18 @@ impl ShellView {
         self.palette = theme::palette_with_material(self.theme, hue, self.material);
         self.ai.set_colors(&self.palette, cx);
         let colors = quick_add_colors(&self.palette);
-        for input in [&self.quick_add, &self.filter, &self.edit.link] {
+        for input in [&self.filter, &self.edit.link] {
             input.update(cx, |i, cx| {
                 i.colors = colors;
                 cx.notify();
             });
         }
-        for area in [&self.edit.title, &self.edit.notes, &self.edit.step] {
+        for area in [
+            &self.quick_add,
+            &self.edit.title,
+            &self.edit.notes,
+            &self.edit.step,
+        ] {
             area.update(cx, |a, cx| {
                 a.colors = colors;
                 cx.notify();
@@ -3100,30 +3107,16 @@ impl ShellView {
         // On the finished day the field stays, but quietly: on the pane with a hairline, so the hand-over
         // to tomorrow leads. Ctrl+N or a click wakes it up.
         let quiet = self.shell.room.finished_day() && !focused && !typed;
-        let field = div()
-            .h(px(desktop::QUICK_ADD))
+        let field_pad_y =
+            (desktop::QUICK_ADD - 2. * elevation::HAIRLINE - component::ICON_BUTTON) / 2.;
+        let text_pad_y = (component::ICON_BUTTON - ty::QUICK_ADD.line_height) / 2.;
+        let trailing = div()
+            .flex_shrink(1.)
+            .min_w_0()
+            .h(px(component::ICON_BUTTON))
             .flex()
             .items_center()
             .gap(px(space::S2))
-            .pl(px(space::S3 + 2.))
-            .pr(px(space::S2 + 2.))
-            .rounded(px(radius::QUICK_ADD))
-            .border(px(elevation::HAIRLINE))
-            .border_color(if focused || typed {
-                p.accent
-            } else if quiet {
-                p.line
-            } else {
-                p.control
-            })
-            .when(!quiet, |field| field.bg(p.raised))
-            .style(ty::QUICK_ADD)
-            .child(kit::icon(
-                Icon::Plus,
-                component::ICON,
-                if quiet { p.ink_3 } else { p.accent_strong },
-            ))
-            .child(div().flex_1().min_w_0().child(self.quick_add.clone()))
             .when(status_chip, |field| {
                 field.child(self.quick_status_chip(stage, window, cx))
             })
@@ -3149,6 +3142,45 @@ impl ShellView {
             .when(!has_chips, |field| {
                 field.child(kit::kbd(p, if typed { "Enter" } else { "Ctrl N" }))
             });
+        let field = div()
+            .min_h(px(desktop::QUICK_ADD))
+            .flex()
+            .items_start()
+            .gap(px(space::S2))
+            .pl(px(space::S3 + 2.))
+            .pr(px(space::S2 + 2.))
+            .py(px(field_pad_y))
+            .rounded(px(radius::QUICK_ADD))
+            .border(px(elevation::HAIRLINE))
+            .border_color(if focused || typed {
+                p.accent
+            } else if quiet {
+                p.line
+            } else {
+                p.control
+            })
+            .when(!quiet, |field| field.bg(p.raised))
+            .style(ty::QUICK_ADD)
+            .child(
+                div()
+                    .flex_none()
+                    .h(px(component::ICON_BUTTON))
+                    .flex()
+                    .items_center()
+                    .child(kit::icon(
+                        Icon::Plus,
+                        component::ICON,
+                        if quiet { p.ink_3 } else { p.accent_strong },
+                    )),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .py(px(text_pad_y))
+                    .child(self.quick_add.clone()),
+            )
+            .child(trailing);
         // The focus ring is a band of the room tint around the field (a border, not a shadow).
         let ring = if focused || typed {
             p.tint
@@ -3156,6 +3188,7 @@ impl ShellView {
             gpui::transparent_black()
         };
         div()
+            .flex_none()
             .mx(px(desktop::LIST_PAD_X - elevation::FOCUS_RING))
             .my(px(desktop::QUICK_ADD_MARGIN - elevation::FOCUS_RING))
             .p(px(elevation::FOCUS_RING))

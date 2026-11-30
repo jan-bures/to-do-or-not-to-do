@@ -14,11 +14,12 @@ use gpui::{
     prelude::*, px,
 };
 
-use super::input::{InputEvent, TextInput};
+use super::input::InputEvent;
 use super::kit;
 use super::kit::QuietButton as _;
 use super::landscape::{LandscapeCache, Sky, landscape, sun_at};
 use super::shell::quick_add_colors;
+use super::text_area::TextArea;
 use crate::model::{Smart, lists};
 use crate::platform::win;
 use crate::store::Store;
@@ -47,7 +48,7 @@ pub struct QuickAddView {
     room_title: SharedString,
     done: u32,
     total: u32,
-    input: Entity<TextInput>,
+    input: Entity<TextArea>,
     store: Option<Rc<Store>>,
     draft: Draft,
     list_dismissed: bool,
@@ -71,7 +72,8 @@ impl QuickAddView {
     ) -> Self {
         let palette = theme::palette_with_material(theme, Smart::MyDay.hue(), Material::system());
         let input = cx.new(|cx| {
-            let mut input = TextInput::new("Add a task to My Day…", quick_add_colors(&palette), cx);
+            let mut input = TextArea::new("Add a task to My Day…", quick_add_colors(&palette), cx);
+            input.single = true;
             if let Some(t) = typed {
                 input.set_text(t.to_string(), cx);
             }
@@ -123,7 +125,7 @@ impl QuickAddView {
         }
     }
 
-    pub fn input(&self) -> &Entity<TextInput> {
+    pub fn input(&self) -> &Entity<TextArea> {
         &self.input
     }
 
@@ -212,31 +214,57 @@ impl Render for QuickAddView {
         } else {
             format!("{} of {} done", self.done, self.total)
         };
+        let field_pad_y =
+            (desktop::QUICK_ADD - 2. * elevation::HAIRLINE - component::ICON_BUTTON) / 2.;
+        let text_pad_y = (component::ICON_BUTTON - ty::QUICK_ADD.line_height) / 2.;
         let field = div()
-            .h(px(desktop::QUICK_ADD))
+            .min_h(px(desktop::QUICK_ADD))
             .flex()
-            .items_center()
+            .items_start()
             .gap(px(space::S3))
             .pl(px(space::S3 + 2.))
             .pr(px(space::S2 + 2.))
+            .py(px(field_pad_y))
             .rounded(px(radius::QUICK_ADD))
             .border(px(elevation::HAIRLINE))
             .border_color(if active { p.accent } else { p.control })
             .bg(p.raised)
             .style(ty::QUICK_ADD)
-            .child(kit::icon(Icon::Plus, component::ICON, p.accent_strong))
-            .child(div().flex_1().min_w_0().child(self.input.clone()))
-            .children(self.quick_destination().map(|list| {
-                self.destination.render(
-                    &list,
-                    self.draft.list.is_some(),
-                    (self.theme, p),
-                    window,
-                    cx,
-                    Self::choose_destination,
-                )
-            }))
-            .child(kit::kbd(&p, "Enter"));
+            .child(
+                div()
+                    .flex_none()
+                    .h(px(component::ICON_BUTTON))
+                    .flex()
+                    .items_center()
+                    .child(kit::icon(Icon::Plus, component::ICON, p.accent_strong)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .py(px(text_pad_y))
+                    .child(self.input.clone()),
+            )
+            .child(
+                div()
+                    .flex_shrink(1.)
+                    .min_w_0()
+                    .h(px(component::ICON_BUTTON))
+                    .flex()
+                    .items_center()
+                    .gap(px(space::S3))
+                    .children(self.quick_destination().map(|list| {
+                        self.destination.render(
+                            &list,
+                            self.draft.list.is_some(),
+                            (self.theme, p),
+                            window,
+                            cx,
+                            Self::choose_destination,
+                        )
+                    }))
+                    .child(kit::kbd(&p, "Enter")),
+            );
         let hint = |key: &'static str, what: &'static str| {
             div()
                 .flex()
@@ -518,5 +546,54 @@ pub fn show(hwnd: isize) {
             tracing::warn!(%error, "couldn't position quick add");
         }
         win::show_and_focus(hwnd);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn global_quick_add_wraps_long_input(cx: &mut gpui::TestAppContext) {
+        struct PopupHost {
+            view: Entity<QuickAddView>,
+        }
+        impl Render for PopupHost {
+            fn render(
+                &mut self,
+                _window: &mut Window,
+                _cx: &mut Context<Self>,
+            ) -> impl IntoElement {
+                div().w(SIZE.width).h(SIZE.height).child(self.view.clone())
+            }
+        }
+        cx.update(|app| app.bind_keys(crate::ui::text_area::key_bindings()));
+        let long = "move the create menu into the banner as well, add other common actions such as filtering and sorting across every room";
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let view =
+                cx.new(|cx| QuickAddView::new((1, 4), Theme::Light, Some(long), true, window, cx));
+            PopupHost { view }
+        });
+        cx.update(|_, cx| {
+            let view = host.read(cx).view.read(cx);
+            let (bounds, rows) = view
+                .input()
+                .read(cx)
+                .layout_metrics()
+                .expect("quick-add layout");
+            assert!(
+                rows > 1,
+                "long global quick-add text must wrap, got {rows} row(s)"
+            );
+            assert!(
+                bounds.size.width < SIZE.width,
+                "wrapped global quick-add width ({:?}) must fit inside the popup",
+                bounds.size.width
+            );
+            assert!(
+                bounds.size.height > px(ty::QUICK_ADD.line_height),
+                "wrapped global quick-add height must grow beyond one line"
+            );
+        });
     }
 }

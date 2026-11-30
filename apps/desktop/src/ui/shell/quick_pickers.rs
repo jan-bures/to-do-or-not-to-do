@@ -713,7 +713,7 @@ mod tests {
 
     #[gpui::test]
     fn quick_add_destination_is_opt_in_and_clears_after_submit(cx: &mut gpui::TestAppContext) {
-        cx.update(|app| app.bind_keys(crate::ui::input::key_bindings()));
+        cx.update(|app| app.bind_keys(crate::ui::text_area::key_bindings()));
         let fixture = crate::fixtures::by_name("quick-add-suggestion").expect("suggestion fixture");
         let (shell, cx) = cx.add_window_view(|window, cx| {
             let mut view = ShellView::new(
@@ -758,7 +758,7 @@ mod tests {
 
     #[gpui::test]
     fn picker_keys_change_only_the_draft_until_quick_add_submits(cx: &mut gpui::TestAppContext) {
-        cx.update(|app| app.bind_keys(crate::ui::input::key_bindings()));
+        cx.update(|app| app.bind_keys(crate::ui::text_area::key_bindings()));
         let fixture = crate::fixtures::by_name("quick-add-chips").expect("composer fixture");
         let (shell, cx) = cx.add_window_view(|window, cx| {
             let store = std::rc::Rc::new(crate::store::Store::fixture(&fixture));
@@ -926,5 +926,106 @@ mod tests {
             c.navigate("tab", false);
         }
         assert_eq!(c.activate(), CalendarAction::Pick(None));
+    }
+
+    #[gpui::test]
+    fn quick_add_wraps_long_input_without_overlapping_trailing_controls(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        cx.update(|app| app.bind_keys(crate::ui::text_area::key_bindings()));
+        let fixture = crate::fixtures::by_name("list-status").expect("workflow room fixture");
+        let long = "move the create menu into the banner as well, add other common actions such as filtering and sorting across every room";
+        let (shell, cx) = cx.add_window_view(|window, cx| {
+            let mut view = ShellView::new(
+                std::rc::Rc::new(crate::store::Store::fixture(&fixture)),
+                fixture.ui,
+                crate::theme::Theme::Light,
+                Some(long),
+                window,
+                cx,
+            );
+            view.still();
+            window.focus(&view.quick_focus.input, cx);
+            view
+        });
+        cx.update(|window, cx| {
+            let view = shell.read(cx);
+            let (bounds, rows) = view.quick_add.read(cx).layout_metrics().expect("layout");
+            assert!(rows > 1, "long quick-add text must wrap, got {rows} row(s)");
+            assert!(
+                bounds.size.height > px(ty::QUICK_ADD.line_height),
+                "wrapped quick-add height must grow beyond one line"
+            );
+            // Must leave room for the status, date, priority buttons and Enter keycap on the right.
+            let room_w = f32::from(window.viewport_size().width) - desktop::SIDEBAR;
+            assert!(
+                f32::from(bounds.size.width) < room_w - 3. * component::ICON_BUTTON,
+                "quick-add text width ({:?}) must stay clear of trailing controls",
+                bounds.size.width
+            );
+        });
+        press(cx, "enter");
+        cx.update(|_, cx| {
+            let view = shell.read(cx);
+            assert!(view.store.view().tasks.values().any(|t| t.title == long));
+            assert!(view.quick_add.read(cx).content.is_empty());
+        });
+        cx.refresh().expect("refresh after submit");
+        cx.update(|_, cx| {
+            let (_, rows) = shell
+                .read(cx)
+                .quick_add
+                .read(cx)
+                .layout_metrics()
+                .expect("layout after reset");
+            assert_eq!(rows, 1, "reset quick-add returns to one line");
+        });
+    }
+
+    #[gpui::test]
+    fn board_column_composer_wraps_long_input(cx: &mut gpui::TestAppContext) {
+        cx.update(|app| {
+            app.bind_keys(super::super::key_bindings());
+            app.bind_keys(crate::ui::text_area::key_bindings());
+        });
+        let fixture = crate::fixtures::by_name("board").expect("board fixture");
+        let long = "move the create menu into the banner as well, add other common actions";
+        let (shell, cx) = cx.add_window_view(|window, cx| {
+            let mut view = ShellView::new(
+                std::rc::Rc::new(crate::store::Store::fixture(&fixture)),
+                fixture.ui,
+                crate::theme::Theme::Light,
+                None,
+                window,
+                cx,
+            );
+            view.still();
+            window.focus(&view.list_focus, cx);
+            view
+        });
+        press(cx, "n");
+        cx.update(|_, cx| {
+            let input = shell.read(cx).quick_add.clone();
+            input.update(cx, |input, cx| {
+                input.set_text(long, cx);
+            });
+        });
+        cx.refresh().expect("refresh board composer");
+        cx.update(|_, cx| {
+            let (bounds, rows) = shell
+                .read(cx)
+                .quick_add
+                .read(cx)
+                .layout_metrics()
+                .expect("board composer layout");
+            assert!(
+                rows > 1,
+                "long board composer text must wrap, got {rows} row(s)"
+            );
+            assert!(
+                bounds.size.height > px(ty::BODY.line_height),
+                "wrapped board composer height must grow beyond one line"
+            );
+        });
     }
 }
