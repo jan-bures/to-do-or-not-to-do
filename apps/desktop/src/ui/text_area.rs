@@ -34,10 +34,12 @@ actions!(
         End,
         Newline,
         SoftNewline,
+        ShowCharacterPalette,
         Paste,
         Cut,
         Copy,
         Done,
+        Commit,
     ]
 );
 
@@ -65,7 +67,8 @@ pub fn key_bindings() -> Vec<gpui::KeyBinding> {
         KeyBinding::new("enter", Newline, ctx),
         KeyBinding::new("shift-enter", SoftNewline, ctx),
         KeyBinding::new("escape", Done, ctx),
-        KeyBinding::new("ctrl-enter", Done, ctx),
+        KeyBinding::new("ctrl-enter", Commit, ctx),
+        KeyBinding::new("win-.", ShowCharacterPalette, ctx),
     ];
     bindings.extend(word_edit::key_bindings("TextArea"));
     bindings
@@ -198,6 +201,35 @@ impl TextArea {
 
     fn done(&mut self, _: &Done, _w: &mut Window, cx: &mut Context<Self>) {
         cx.emit(InputEvent::Cancel);
+    }
+
+    fn commit(&mut self, _: &Commit, _w: &mut Window, cx: &mut Context<Self>) {
+        if self.single || self.chat {
+            cx.emit(InputEvent::Submit);
+        } else {
+            cx.emit(InputEvent::Cancel);
+        }
+    }
+
+    fn show_character_palette(
+        &mut self,
+        _: &ShowCharacterPalette,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        window.show_character_palette();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn layout_metrics(&self) -> Option<(Bounds<Pixels>, usize)> {
+        let layout = self.layout.as_ref()?;
+        let rows = layout
+            .paragraphs
+            .iter()
+            .map(|p| p.line.wrap_boundaries().len() + 1)
+            .sum::<usize>()
+            .max(1);
+        Some((layout.bounds, rows))
     }
 
     fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
@@ -355,6 +387,7 @@ impl TextArea {
         cx: &mut Context<Self>,
     ) {
         self.is_selecting = true;
+        window.request_virtual_keyboard();
         let at = self.index_for_mouse(event.position);
         if event.modifiers.shift {
             self.select_to(at, window, cx);
@@ -900,8 +933,10 @@ impl Render for TextArea {
             .track_focus(&self.focus_handle(cx))
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::done))
+            .on_action(cx.listener(Self::commit))
             .on_action(cx.listener(Self::newline))
             .on_action(cx.listener(Self::soft_newline))
+            .on_action(cx.listener(Self::show_character_palette))
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
             .on_action(cx.listener(Self::left))
@@ -1030,5 +1065,61 @@ mod tests {
             assert!(layout.bounds.size.width <= px(220.));
             assert!(layout.bounds.size.height > layout.line_height);
         });
+    }
+
+    #[test]
+    fn single_paragraph_area_wraps_long_unbroken_token_and_submits_on_ctrl_enter() {
+        struct NarrowHost {
+            area: Entity<TextArea>,
+        }
+        impl Render for NarrowHost {
+            fn render(
+                &mut self,
+                _window: &mut Window,
+                _cx: &mut Context<Self>,
+            ) -> impl IntoElement {
+                div().w(px(160.)).child(self.area.clone())
+            }
+        }
+        let mut app = gpui::TestApp::new();
+        app.update(|cx| cx.bind_keys(key_bindings()));
+        let mut area_entity = None;
+        let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let events_ref = events.clone();
+        let mut window = app.open_window(|window, cx| {
+            use crate::theme::{self, Theme};
+            let colors = crate::ui::shell::quick_add_colors(&theme::palette(
+                Theme::Light,
+                theme::hues::MY_DAY,
+            ));
+            let area = cx.new(|cx| {
+                let mut area = TextArea::new("Add a task", colors, cx);
+                area.single = true;
+                area.set_text("a".repeat(80), cx);
+                area
+            });
+            cx.subscribe(&area, move |_: &mut NarrowHost, _, e: &InputEvent, _| {
+                events_ref.borrow_mut().push(*e);
+            })
+            .detach();
+            let focus = area.read(cx).focus_handle.clone();
+            window.focus(&focus, cx);
+            area_entity = Some(area.clone());
+            NarrowHost { area }
+        });
+        window.draw();
+        let area = area_entity.expect("area");
+        window.update(|_, _, cx| {
+            let (bounds, rows) = area.read(cx).layout_metrics().expect("layout");
+            assert!(rows > 1, "unbroken token must wrap, got {rows} row(s)");
+            assert!(bounds.size.width <= px(160.));
+        });
+        window.simulate_keystroke("ctrl-enter");
+        assert_eq!(*events.borrow(), vec![InputEvent::Submit]);
+        window.simulate_keystroke("escape");
+        assert_eq!(
+            *events.borrow(),
+            vec![InputEvent::Submit, InputEvent::Cancel]
+        );
     }
 }

@@ -989,38 +989,49 @@ impl ShellView {
             .rounded(px(radius::MD));
         if active {
             let draft = self.quick_preview();
+            let row_pad_y = (board::HEADER_HEIGHT - component::ICON_BUTTON) / 2.;
+            let text_pad_y = (component::ICON_BUTTON - ty::BODY.line_height) / 2.;
             return footer
                 .bg(p.raised)
                 .border(px(elevation::HAIRLINE))
                 .border_color(p.accent)
                 .child(
                     div()
-                        .h(px(board::HEADER_HEIGHT))
+                        .min_h(px(board::HEADER_HEIGHT))
                         .px(px(space::S2))
+                        .py(px(row_pad_y))
                         .flex()
-                        .items_center()
+                        .items_start()
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
+                                .py(px(text_pad_y))
                                 .style(ty::BODY)
                                 .child(self.quick_add.clone()),
                         )
-                        .child(self.quick_picker_button(
-                            true,
-                            draft.due.is_some() || draft.start_date.is_some(),
-                            window,
-                            cx,
-                        ))
                         .child(
-                            self.quick_picker_button(
-                                false,
-                                draft
-                                    .priority
-                                    .is_some_and(|p| p != todo_core::model::Priority::None),
-                                window,
-                                cx,
-                            ),
+                            div()
+                                .flex_none()
+                                .h(px(component::ICON_BUTTON))
+                                .flex()
+                                .items_center()
+                                .child(self.quick_picker_button(
+                                    true,
+                                    draft.due.is_some() || draft.start_date.is_some(),
+                                    window,
+                                    cx,
+                                ))
+                                .child(
+                                    self.quick_picker_button(
+                                        false,
+                                        draft
+                                            .priority
+                                            .is_some_and(|p| p != todo_core::model::Priority::None),
+                                        window,
+                                        cx,
+                                    ),
+                                ),
                         ),
                 )
                 .when(
@@ -1534,6 +1545,7 @@ mod tests {
         cx.update(|cx| {
             cx.bind_keys(super::super::key_bindings());
             cx.bind_keys(crate::ui::input::key_bindings());
+            cx.bind_keys(crate::ui::text_area::key_bindings());
         });
         let f = fixtures::by_name("board").expect("board fixture");
         cx.add_window_view(|window, cx| {
