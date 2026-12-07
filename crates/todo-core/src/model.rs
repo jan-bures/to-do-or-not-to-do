@@ -252,7 +252,7 @@ pub struct Task {
     pub start_date: Option<Date>,
     /// Priority.
     pub priority: Priority,
-    /// The date this task is in My Day; it counts as My Day only while that date is today.
+    /// The date this task was explicitly added to My Day; tasks due today also appear in My Day.
     #[cfg_attr(feature = "openapi", schema(value_type = Option<String>, format = Date))]
     pub my_day: Option<Date>,
     /// Completion time; `None` while open.
@@ -279,6 +279,19 @@ impl Task {
     #[must_use]
     pub fn is_done(&self) -> bool {
         self.completed_at.is_some()
+    }
+
+    /// True when the task belongs to My Day on `today`, either added explicitly or due that day.
+    #[must_use]
+    pub fn in_my_day(&self, today: Date) -> bool {
+        self.my_day == Some(today) || self.due == Some(today)
+    }
+
+    /// True when the task is automatically in My Day because it is due on `today`, so toggling
+    /// My Day cannot remove it.
+    #[must_use]
+    pub fn my_day_locked(&self, today: Date) -> bool {
+        self.due == Some(today)
     }
 }
 

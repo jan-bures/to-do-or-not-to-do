@@ -69,10 +69,22 @@ sealed interface MenuAction {
 /** The row and the detail header offer the same actions. Only open rows of a manual list
  * have visible neighbours to swap with (Completed is ordered by completion time).
  */
-fun taskMenu(room: RoomView, id: String, done: Boolean, myDay: Boolean, priority: Int, board: Boolean = false): List<MenuEntry> = buildList {
+fun taskMenu(
+    room: RoomView,
+    id: String,
+    done: Boolean,
+    myDay: Boolean,
+    priority: Int,
+    board: Boolean = false,
+    myDayLocked: Boolean = false,
+): List<MenuEntry> = buildList {
     add(MenuEntry.Item("circle-check", if (done) "Reopen" else "Complete", MenuAction.Done(!done)))
     val important = priority == 3
-    add(MenuEntry.Item(if (myDay) "sun-filled" else "sun", if (myDay) "Remove from My Day" else "Add to My Day", MenuAction.MyDay(!myDay)))
+    if (myDayLocked) {
+        add(MenuEntry.Item("sun-filled", "In My Day (due today)", MenuAction.MyDay(false), enabled = false))
+    } else {
+        add(MenuEntry.Item(if (myDay) "sun-filled" else "sun", if (myDay) "Remove from My Day" else "Add to My Day", MenuAction.MyDay(!myDay)))
+    }
     add(MenuEntry.Item(if (important) "star-filled" else "star", if (important) "Remove importance" else "Mark as important", MenuAction.Important(!important)))
     add(MenuEntry.Item("flag", "Priority…", MenuAction.PickPriority, hint = "!".repeat(priority).ifEmpty { null }))
     if (board) add(MenuEntry.Item("columns-3", "Move to column…", MenuAction.PickColumn))

@@ -65,7 +65,7 @@ internal fun TaskActionsSheet(state: UiState, actions: Actions, detail: app.todo
         androidx.activity.compose.BackHandler(picker != Picker.ACTIONS) { back() }
         SheetPages(picker) { page ->
             when (page) {
-                Picker.ACTIONS -> ActionSheetContent(taskMenu(state.room, id, detail.done, detail.myDay, priority, board), "Task actions") { a ->
+                Picker.ACTIONS -> ActionSheetContent(taskMenu(state.room, id, detail.done, detail.myDay, priority, board, detail.myDayLocked), "Task actions") { a ->
                     if (overlay.open) when (a) {
                         MenuAction.PickPriority -> picker = Picker.PRIORITY
                         MenuAction.PickList -> picker = Picker.LIST

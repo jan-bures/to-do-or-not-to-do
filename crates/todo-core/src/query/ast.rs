@@ -205,7 +205,7 @@ pub enum Predicate {
         /// The date to compare with.
         value: DateExpr,
     },
-    /// `my_day`: in My Day for today.
+    /// `my_day`: in My Day for today (explicitly added or due today).
     MyDay,
     /// `priority>=high`.
     Priority {

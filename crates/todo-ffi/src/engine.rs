@@ -1316,7 +1316,10 @@ impl TodoEngine {
         let (id, state) = self.live_task(&id)?;
         let today = Now::new(now).today();
         let task = &state.tasks[&id];
-        if (on && task.my_day == Some(today)) || (!on && task.my_day.is_none()) {
+        if task.my_day_locked(today)
+            || (on && task.my_day == Some(today))
+            || (!on && task.my_day.is_none())
+        {
             return Ok(None);
         }
         let tracked = self

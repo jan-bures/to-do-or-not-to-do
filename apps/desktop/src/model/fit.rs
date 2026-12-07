@@ -66,6 +66,8 @@ pub struct MetaItems {
     /// The list chip: its natural width (already capped) and the narrowest it may get (its dot and an
     /// ellipsis).
     pub chip: Option<(f32, f32)>,
+    /// The My Day mark (shown outside My Day).
+    pub my_day: Option<f32>,
     /// Steps: the meter's width, the gap between meter and count, and the count's width.
     pub steps: Option<(f32, f32, f32)>,
     /// The mail mark.
@@ -79,6 +81,7 @@ pub struct MetaItems {
 pub struct MetaFit {
     /// The chip's width, if it shows.
     pub chip: Option<f32>,
+    pub my_day: bool,
     pub meter: bool,
     pub count: bool,
     pub mail: bool,
@@ -90,6 +93,9 @@ impl MetaFit {
     pub fn width(&self, items: &MetaItems, count: impl Fn(usize) -> f32) -> f32 {
         let mut parts: Vec<f32> = Vec::new();
         parts.extend(self.chip.map(f32::ceil));
+        if self.my_day {
+            parts.extend(items.my_day.map(f32::ceil));
+        }
         if let Some((meter, inner, n)) = items.steps {
             match (self.meter, self.count) {
                 (true, true) => parts.push(meter.ceil() + inner + n.ceil()),
@@ -111,22 +117,27 @@ impl MetaFit {
 }
 
 /// Fits a metadata line into `room` (the title column's width). Tags take whatever the other items leave,
-/// so they go first; if the other items alone don't fit, the mail mark goes, then the step meter (the count
-/// stays), then the count, and then the chip narrows, down to its minimum. A line narrower than even
-/// that drops the chip as well. The result is never wider than `room`.
+/// so they go first; if the other items alone don't fit, the mail mark goes, then My Day, then the step
+/// meter (the count stays), then the count, and then the chip narrows, down to its minimum. A line narrower
+/// than even that drops the chip as well. The result is never wider than `room`.
 pub fn fit_meta(room: f32, items: &MetaItems, count: impl Fn(usize) -> f32) -> MetaFit {
     let gap = items.gap;
     let none = TagFit { shown: 0, more: 0 };
     let mut fit = MetaFit {
         chip: items.chip.map(|(natural, _)| natural.ceil()),
+        my_day: items.my_day.is_some(),
         meter: items.steps.is_some(),
         count: items.steps.is_some(),
         mail: items.mail.is_some(),
         tags: none,
     };
     let fits = |fit: &MetaFit| fit.width(items, &count) <= room;
-    let give_way: [fn(&mut MetaFit); 3] =
-        [|f| f.mail = false, |f| f.meter = false, |f| f.count = false];
+    let give_way: [fn(&mut MetaFit); 4] = [
+        |f| f.mail = false,
+        |f| f.my_day = false,
+        |f| f.meter = false,
+        |f| f.count = false,
+    ];
     for drop in give_way {
         if fits(&fit) {
             break;
@@ -143,7 +154,7 @@ pub fn fit_meta(room: f32, items: &MetaItems, count: impl Fn(usize) -> f32) -> M
     }
     // Whatever is left goes to the tags, each after a gap (the first needs none when nothing precedes it).
     let used = fit.width(items, &count);
-    let leading = fit.chip.is_some() || fit.meter || fit.count || fit.mail;
+    let leading = fit.chip.is_some() || fit.my_day || fit.meter || fit.count || fit.mail;
     let left = room - used + if leading { 0. } else { gap };
     fit.tags = fit_tags(left, &items.tags, gap, &count);
     fit
@@ -265,6 +276,7 @@ mod tests {
         MetaItems {
             gap: 8.,
             chip: Some((180., 36.)),
+            my_day: None,
             steps: Some((23., 6., 21.5)),
             mail: Some(14.),
             tags: vec![65.2, 22.3, 58.9],

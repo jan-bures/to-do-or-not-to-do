@@ -735,50 +735,60 @@ impl ShellView {
                 ),
             None => crumbs.child(kit::chip(t, &d.list, false)),
         };
-        let top_button = |id: &'static str, label: &'static str, glyph: AnyElement| {
-            kit::toolbar_icon()
-                .id(id)
-                .relative()
-                .when(live, |el| el.quiet_button(p))
-                .tooltip(kit::tooltip(p, label))
-                .child(glyph)
-                .when(id == "close-detail", |el| el.child(self.probe(id)))
-        };
-        let top_toggle = |id, label, action, icon, on, handle: &gpui::FocusHandle| {
-            top_button(
-                id,
-                action,
-                self.task_glyph(&p, task, icon, on, component::ICON)
-                    .into_any_element(),
-            )
-            .when(live, |el| {
-                el.track_focus(handle)
-                    .role(gpui::Role::Button)
-                    .aria_label(label)
-                    .aria_toggled(if on {
-                        gpui::Toggled::True
-                    } else {
-                        gpui::Toggled::False
-                    })
-                    .border(px(elevation::HAIRLINE))
-                    .border_color(gpui::transparent_black())
-                    .focus_visible(move |s| s.border_color(p.accent_strong))
-                    .on_key_down(cx.listener(|this, e, window, cx| this.control_key(e, window, cx)))
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.toggle_task_glyph(task, icon, cx)),
-                    )
-            })
-        };
+        let top_button =
+            |id: &'static str, label: &'static str, glyph: AnyElement, active: bool| {
+                kit::toolbar_icon()
+                    .id(id)
+                    .relative()
+                    .when(active, |el| el.quiet_button(p))
+                    .tooltip(kit::tooltip(p, label))
+                    .child(glyph)
+                    .when(id == "close-detail", |el| el.child(self.probe(id)))
+            };
+        let top_toggle =
+            |id, label, action, icon, on, interactive: bool, handle: &gpui::FocusHandle| {
+                top_button(
+                    id,
+                    action,
+                    self.task_glyph(&p, task, icon, on, component::ICON)
+                        .into_any_element(),
+                    interactive,
+                )
+                .when(interactive, |el| {
+                    el.track_focus(handle)
+                        .role(gpui::Role::Button)
+                        .aria_label(label)
+                        .aria_toggled(if on {
+                            gpui::Toggled::True
+                        } else {
+                            gpui::Toggled::False
+                        })
+                        .border(px(elevation::HAIRLINE))
+                        .border_color(gpui::transparent_black())
+                        .focus_visible(move |s| s.border_color(p.accent_strong))
+                        .on_key_down(
+                            cx.listener(|this, e, window, cx| this.control_key(e, window, cx)),
+                        )
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.toggle_task_glyph(task, icon, cx)
+                            }),
+                        )
+                })
+            };
         let my_day = top_toggle(
             "detail-my-day",
             "My Day",
-            if d.my_day {
+            if d.my_day_locked {
+                "In My Day (due today)"
+            } else if d.my_day {
                 "Remove from My Day"
             } else {
                 "Add to My Day"
             },
             Icon::Sun,
             d.my_day,
+            live && !d.my_day_locked,
             &self.detail_my_day_focus,
         );
         let important = top_toggle(
@@ -791,6 +801,7 @@ impl ShellView {
             },
             Icon::Star,
             d.important,
+            live,
             &self.detail_important_focus,
         );
         let links: Vec<_> = d
@@ -1172,6 +1183,7 @@ impl ShellView {
                                     "close-detail",
                                     "Close (Esc)",
                                     kit::icon(Icon::X, component::ICON, p.ink_3).into_any_element(),
+                                    live,
                                 )
                                 .role(gpui::Role::Button)
                                 .aria_label("Close")

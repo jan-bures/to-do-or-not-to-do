@@ -404,7 +404,7 @@ impl Projection {
             start_date: t.start_date,
             due: t.due,
             priority: t.priority,
-            in_my_day: t.my_day == Some(self.ctx.today),
+            in_my_day: t.in_my_day(self.ctx.today),
             repeats: t.recurrence.is_some(),
         }
     }

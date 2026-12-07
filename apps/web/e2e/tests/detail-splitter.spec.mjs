@@ -34,7 +34,7 @@ test("the docked separator is tabbable and resizes the detail by keyboard", asyn
   await expect(handle).toHaveAttribute("aria-valuemin", String(min));
   await expect(handle).toHaveAttribute("aria-valuemax", String(max(DESKTOP.width)));
   await expectWidth(page, initial);
-  await pane(page).getByRole("button", { name: "My Day", exact: true }).focus();
+  await pane(page).getByRole("button", { name: "Important", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
   await expect(handle).toBeFocused();
   const taskCheck = page.getByRole("main").getByRole("checkbox", { name: /November board update/ });
@@ -69,7 +69,7 @@ test("the separator shows keyboard focus in forced colours", async ({ page }) =>
   await open(page);
   const handle = await showDetail(page);
   await expect(handle).toHaveCSS("outline-style", "none");
-  await pane(page).getByRole("button", { name: "My Day", exact: true }).focus();
+  await pane(page).getByRole("button", { name: "Important", exact: true }).focus();
   await page.keyboard.press("Shift+Tab");
   await expect(handle).toBeFocused();
   await expect(handle).toHaveCSS("outline-style", "solid");

@@ -193,13 +193,13 @@ for (const scheme of ["light", "dark"]) {
         const wash = channels && `rgb(${channels.join(", ")})`;
         return items.map((item) => ({
           wash: getComputedStyle(item).backgroundColor === wash,
-          bar: getComputedStyle(item, "::before").width === getComputedStyle(item).getPropertyValue("--selection-bar").trim(),
+          edge: getComputedStyle(item).boxShadow !== "none",
           cursor: getComputedStyle(item, "::after").borderWidth !== "0px",
         }));
       })).toEqual([
-        { wash: true, bar: true, cursor: false },
-        { wash: true, bar: true, cursor: false },
-        { wash: true, bar: true, cursor: true },
+        { wash: true, edge: true, cursor: false },
+        { wash: true, edge: true, cursor: false },
+        { wash: true, edge: true, cursor: true },
       ]);
       await shot(page, `multi-select-${scheme}`);
       await page.setViewportSize(PHONE);
@@ -288,7 +288,7 @@ for (const scheme of ["light", "dark"]) {
     test(`resting toggle states (${scheme})`, async ({ page }) => {
       await page.setViewportSize(DESKTOP);
       await open(page, "/app/all");
-      await page.getByRole("button", { name: "Prepare the November board update", exact: true }).click();
+      await page.getByRole("button", { name: "Review the API latency report", exact: true }).click();
       const detail = page.locator(".detail");
       const sun = detail.getByRole("button", { name: "My Day" });
       const star = detail.getByRole("button", { name: "Important" });

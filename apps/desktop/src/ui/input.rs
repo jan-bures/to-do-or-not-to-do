@@ -392,6 +392,11 @@ impl TextInput {
         window.notify_text_input_changed(&self.focus_handle);
         cx.notify();
     }
+
+    #[cfg(test)]
+    pub(crate) fn selected_range(&self) -> Range<usize> {
+        self.selected_range.clone()
+    }
 }
 
 impl EntityInputHandler for TextInput {

@@ -282,7 +282,7 @@ pub fn my_day_progress(state: &State, today: Date) -> (usize, usize) {
     state
         .tasks
         .values()
-        .filter(|t| t.my_day == Some(today) && task_live(state, t))
+        .filter(|t| t.in_my_day(today) && task_live(state, t))
         .fold((0, 0), |(done, total), t| {
             (done + usize::from(t.is_done()), total + 1)
         })

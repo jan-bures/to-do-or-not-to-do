@@ -65,23 +65,26 @@ fun TaskRowView(
     selecting: Boolean = false,
     longClickLabel: String = "Select task",
     dragHandle: (@Composable () -> Unit)? = null,
+    showMyDay: Boolean = false,
 ) {
     val r = LocalDesign.current.room
-    val bulkSelected = selected && selecting
-    val quietInk = if (bulkSelected) r.ink2 else r.ink3
+    val quietInk = if (selected) r.ink2 else r.ink3
     val l = look ?: RowLook.rest(task.done)
     val live = !l.gone && !inert
     val titleLine = Tokens.Type.TASK_TITLE_PHONE.lineHeight.dp
     val hasMeta = (task.chip == null && task.visibleStage() != null) ||
+        (showMyDay && task.myDay) ||
         task.due != null || task.chip != null || task.fromMail || task.steps != null || task.tags.isNotEmpty()
     val m = modifier
         .rowMotion(look)
         .then(if (inert) Modifier.clearAndSetSemantics { } else Modifier)
         .fillMaxWidth()
         .heightIn(min = P.ROW.dp)
-        .then(if (selected) Modifier.background(if (bulkSelected) r.selectionWash else r.wash).selectionBar(r.accentStrong) else Modifier)
+        .then(
+            if (selected) Modifier.background(r.selectionWash).hairline(r.accent, top = true).hairline(r.accent)
+            else Modifier.hairline(r.line),
+        )
         .semantics { this.selected = selected }
-        .hairline(r.line)
         .combinedClickable(enabled = live, onClick = onOpen, onLongClickLabel = longClickLabel, onLongClick = onActions)
         .padding(start = P.ROW_PAD_LEFT.dp, end = P.ROW_PAD_RIGHT.dp, top = S.S2.dp, bottom = S.S2.dp)
     Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(S.S3.dp)) {
@@ -94,7 +97,7 @@ fun TaskRowView(
                 enabled = live && !selecting,
                 look = l,
                 onWash = selected,
-                onSelectionWash = bulkSelected,
+                onSelectionWash = selected,
             )
         }
         Column(Modifier.weight(1f)) {
@@ -114,7 +117,7 @@ fun TaskRowView(
             }
             if (hasMeta) {
                 Spacer(Modifier.height(S.S1.dp))
-                MetaLine(task, quietInk)
+                MetaLine(task, quietInk, showMyDay)
             }
         }
         TaskToggleButton(TaskToggle.IMPORTANT, task.priority == IMPORTANT, enabled = live && !selecting,
@@ -150,7 +153,8 @@ fun showsPriority(task: TaskRow): Boolean = showsAgent(task) || task.priority > 
 private val metaLine = maxOf(Tokens.Type.DUE.lineHeight, Tokens.Metrics.Component.CHIP).dp
 
 @Composable
-private fun MetaLine(task: TaskRow, quietInk: Color) {
+private fun MetaLine(task: TaskRow, quietInk: Color, showMyDay: Boolean) {
+    val r = LocalDesign.current.room
     Row(
         Modifier.heightIn(min = metaLine),
         verticalAlignment = Alignment.CenterVertically,
@@ -165,6 +169,9 @@ private fun MetaLine(task: TaskRow, quietInk: Color) {
         task.chip?.let { chip ->
             ListChip(chip)
             task.visibleStage()?.let { StatusMark(it) }
+        }
+        if (showMyDay && task.myDay) {
+            Icon("sun-filled", if (task.done) quietInk else r.sunInk, size = Tokens.Metrics.Component.ICON_SMALL.dp, label = "In My Day")
         }
         if (task.fromMail) Icon("mail", quietInk, size = Tokens.Metrics.Component.ICON_SMALL.dp, label = "From an email")
         task.steps?.let { StepMeter(it, quietInk = quietInk) }

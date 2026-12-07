@@ -1046,7 +1046,7 @@ class GalleryTest {
             val detail = requireNotNull(s.detail)
             overlaid("task_menu_$theme", FOLD7_COVER, s, dark) { TaskActionsSheet(s, m, detail) {} }
             sheet("inner_detail_actions_$theme", s, dark, FOLD7_INNER) {
-                ActionSheetContent(taskMenu(s.room, id, detail.done, detail.myDay, detail.priority.toInt()), "Task actions", {})
+                ActionSheetContent(taskMenu(s.room, id, detail.done, detail.myDay, detail.priority.toInt(), myDayLocked = detail.myDayLocked), "Task actions", {})
             }
             val groups = e.moveDestinations(id, "")
             sheet("move_task_$theme", s, dark) { MoveTaskCard("", {}, groups, {}, {}, inSheet = true) }

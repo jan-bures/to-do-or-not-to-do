@@ -334,6 +334,8 @@ pub struct TaskRow {
     pub done: bool,
     /// In today's My Day.
     pub my_day: bool,
+    /// Automatically in My Day because it is due today (cannot be toggled off).
+    pub my_day_locked: bool,
     /// The list chip, when the room spans several lists.
     pub chip: Option<Chip>,
     /// Due label (none once done).
@@ -631,6 +633,8 @@ pub struct TaskDetail {
     pub done: bool,
     /// In today's My Day.
     pub my_day: bool,
+    /// Automatically in My Day because it is due today (cannot be toggled off).
+    pub my_day_locked: bool,
     /// `!` marks.
     pub priority: u8,
     /// The due date, ISO (`2026-11-22`), for the date picker.
@@ -779,7 +783,8 @@ fn row(state: &State, ix: &Index, task: &Task, now: &Now, chip: bool) -> TaskRow
         list: task.list.to_string(),
         title: task.title.clone(),
         done: task.is_done(),
-        my_day: task.my_day == Some(now.today()),
+        my_day: task.in_my_day(now.today()),
+        my_day_locked: task.my_day_locked(now.today()),
         chip: if chip {
             list_chip(state, task.list)
         } else {
@@ -1332,7 +1337,8 @@ pub fn detail(state: &State, id: &str, now: &Now) -> Option<TaskDetail> {
         title: task.title.clone(),
         notes: task.notes.clone(),
         done: task.is_done(),
-        my_day: task.my_day == Some(today),
+        my_day: task.in_my_day(today),
+        my_day_locked: task.my_day_locked(today),
         priority: priority_marks(task.priority),
         due: task.due.map(|d| d.to_string()),
         repeats: task.recurrence.is_some(),

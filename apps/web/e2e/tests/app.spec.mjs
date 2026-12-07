@@ -339,8 +339,12 @@ test("steps, important and My Day toggles work from the detail pane", async ({ p
   await detail.getByRole("textbox", { name: "Add step" }).fill("Book the room");
   await detail.getByRole("textbox", { name: "Add step" }).press("Enter");
   await expect(detail.locator(".d-caps .steps")).toContainText("3/6");
+  // Tasks due today stay in My Day automatically.
+  await expect(detail.getByRole("button", { name: "My Day" })).toBeDisabled();
+  await expect(detail.getByRole("button", { name: "My Day" })).toHaveAttribute("title", "In My Day (due today)");
+  await row(page, "Review the API latency report").click();
   await detail.getByRole("button", { name: "My Day" }).click();
-  await expect(row(page, "Prepare the November board update")).toHaveCount(0);
+  await expect(row(page, "Review the API latency report")).toHaveCount(0);
   await w.check();
 });
 
@@ -395,8 +399,8 @@ test("row and detail toggles use filled glyphs independently of focus", async ({
   const w = watch(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "/app/all");
-  const task = row(page, "Prepare the November board update");
-  const rowStar = task.getByRole("button", { name: "Important: Prepare the November board update" });
+  const task = row(page, "Review the API latency report");
+  const rowStar = task.getByRole("button", { name: "Important: Review the API latency report" });
   await rowStar.focus();
   await expect(rowStar).toHaveAttribute("aria-pressed", "false");
   await expect(rowStar.locator(".toggle-outline")).toHaveCSS("opacity", "1");
@@ -669,18 +673,18 @@ test("the medium detail dims and disables the room, traps focus, and restores th
   await expect(scrim).toHaveCSS("opacity", "1");
   await expect(scrim).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(detail).toHaveCSS("transform", "none");
-  const sun = detail.getByRole("button", { name: "My Day" });
+  const first = detail.getByRole("button", { name: "Important" });
   await page.keyboard.press("Tab");
-  await expect(sun).toBeFocused();
+  await expect(first).toBeFocused();
   const last = detail.getByRole("button", { name: "Add file" });
   await last.focus();
   // Keydown with repeat=true must still wrap at the last control.
   await page.keyboard.down("Tab");
-  await expect(sun).toBeFocused();
+  await expect(first).toBeFocused();
   await last.focus();
   await page.keyboard.down("Tab");
   await page.keyboard.up("Tab");
-  await expect(sun).toBeFocused();
+  await expect(first).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(last).toBeFocused();
   await page.keyboard.press("Escape");

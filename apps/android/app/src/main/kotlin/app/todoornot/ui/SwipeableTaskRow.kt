@@ -60,7 +60,7 @@ internal val LocalSwipeFrame = staticCompositionLocalOf<SwipeFrame?> { null }
 @Composable
 internal fun SwipeableTaskRow(
     task: String, done: Boolean, myDay: Boolean, enabled: Boolean, onSwipe: (TaskSwipe) -> Unit,
-    onSelect: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit,
+    onSelect: () -> Unit, modifier: Modifier = Modifier, canToggleMyDay: Boolean = true, content: @Composable (Modifier) -> Unit,
 ) {
     val r = LocalDesign.current.room
     val p = Tokens.Metrics.Phone
@@ -79,15 +79,16 @@ internal fun SwipeableTaskRow(
     val fixture = LocalSwipeFrame.current?.takeIf { it.task == task }
     val offset = fixture?.let { with(density) { it.offsetDp.dp.toPx() } } ?: live
     val interaction = if (!enabled) Modifier else Modifier.onGloballyPositioned { left = it.positionInWindow().x }
-        .pointerInput(task, view, threshold, edge) {
+        .pointerInput(task, view, threshold, edge, canToggleMyDay) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 if (!insideSwipeEdges(left + down.position.x, view.width, edge)) return@awaitEachGesture
                 var armed: TaskSwipe? = null
                 fun moveBy(dx: Float) {
                     // The selected action comes from the signed distance at release, not the maximum reached.
-                    delta = (delta + dx).coerceIn(-threshold * 2, threshold * 2)
-                    val action = swipeDirection(delta, threshold)
+                    val minDelta = if (canToggleMyDay) -threshold * 2 else 0f
+                    delta = (delta + dx).coerceIn(minDelta, threshold * 2)
+                    val action = swipeDirection(delta, threshold)?.takeIf { it != TaskSwipe.MY_DAY || canToggleMyDay }
                     if (action != null && action != armed) haptics.performHapticFeedback(
                         if (action == TaskSwipe.COMPLETION) HapticFeedbackType.Confirm else HapticFeedbackType.TextHandleMove,
                     )
@@ -124,11 +125,11 @@ internal fun SwipeableTaskRow(
         }
         content(Modifier.offset { IntOffset(offset.roundToInt(), 0) }.then(if (offset != 0f) Modifier.background(r.pane) else Modifier).then(
             if (enabled) Modifier.semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(completionLabel) { onSwipe(TaskSwipe.COMPLETION); true },
-                    CustomAccessibilityAction(dayLabel) { onSwipe(TaskSwipe.MY_DAY); true },
-                    CustomAccessibilityAction("Select task") { onSelect(); true },
-                )
+                customActions = buildList {
+                    add(CustomAccessibilityAction(completionLabel) { onSwipe(TaskSwipe.COMPLETION); true })
+                    if (canToggleMyDay) add(CustomAccessibilityAction(dayLabel) { onSwipe(TaskSwipe.MY_DAY); true })
+                    add(CustomAccessibilityAction("Select task") { onSelect(); true })
+                }
             } else Modifier,
         ))
     }

@@ -89,10 +89,14 @@ impl BulkTaskAction {
                     },
                 }
             }
-            Self::MyDay { day, on } if on != (task.my_day == Some(day)) => Command::SetMyDay {
-                id,
-                date: on.then_some(day),
-            },
+            Self::MyDay { day, on }
+                if !task.my_day_locked(day) && on != (task.my_day == Some(day)) =>
+            {
+                Command::SetMyDay {
+                    id,
+                    date: on.then_some(day),
+                }
+            }
             Self::Move { list } if list != task.list => Command::MoveTask {
                 id,
                 list,

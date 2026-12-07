@@ -2149,7 +2149,7 @@ impl ShellView {
         let today = self.store.now().today();
         let (on, command) = if icon == Icon::Sun {
             (
-                task.my_day != Some(today),
+                !task.in_my_day(today),
                 commands::toggle_my_day(&state, id, today),
             )
         } else {
@@ -2393,7 +2393,6 @@ impl ShellView {
         let filter_width = 440.;
         let filter_height = desktop::TITLEBAR - space::S2 - space::S1 / 2.;
         div()
-            .relative()
             .h(px(desktop::TITLEBAR))
             .flex_none()
             .flex()
@@ -2401,13 +2400,17 @@ impl ShellView {
             .bg(p.surface_canvas())
             .child(
                 div()
+                    .relative()
                     .flex_1()
+                    .min_w_0()
                     .h_full()
                     .flex()
                     .items_center()
                     .gap(px(space::S2))
                     .pl(px(space::S4))
+                    .pr(px(space::S2))
                     .window_control_area(WindowControlArea::Drag)
+                    .child(self.probe("titlebar-drag-left"))
                     .child(kit::icon(
                         Icon::CircleCheck,
                         component::ICON,
@@ -2415,6 +2418,7 @@ impl ShellView {
                     ))
                     .child(
                         div()
+                            .flex_none()
                             .style(ty::NAV_COLLECTION)
                             .text_color(p.ink)
                             .child("To-do"),
@@ -2423,12 +2427,11 @@ impl ShellView {
             .when(self.shell.room.key != RoomKey::Trash, |bar| {
                 bar.child(
                     div()
-                        .absolute()
-                        .left((window.viewport_size().width - px(filter_width)) / 2.)
-                        .top(px((desktop::TITLEBAR - filter_height) / 2.))
+                        .relative()
                         .w(px(filter_width))
+                        .min_w(px(180.))
+                        .flex_shrink(1.)
                         .h(px(filter_height))
-                        .flex_none()
                         .flex()
                         .items_center()
                         .gap(px(space::S2))
@@ -2451,6 +2454,7 @@ impl ShellView {
                                 inset: false,
                             }])
                         })
+                        .child(self.probe("filter-box"))
                         .child(kit::icon(
                             Icon::Search,
                             component::ICON_SMALL,
@@ -2466,8 +2470,18 @@ impl ShellView {
                         .child(if filtering {
                             div()
                                 .id("clear-filter")
+                                .relative()
+                                .flex_none()
+                                .p(px(space::S1))
+                                .flex()
+                                .items_center()
+                                .justify_center()
                                 .rounded(px(radius::SM))
                                 .quiet_button(*p)
+                                .role(gpui::Role::Button)
+                                .aria_label("Clear filter")
+                                .tooltip(kit::tooltip(*p, "Clear filter"))
+                                .child(self.probe("clear-filter"))
                                 .child(kit::icon(Icon::X, component::ICON_SMALL, p.ink_3))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.filter.update(cx, |i, cx| i.reset(window, cx));
@@ -2480,8 +2494,25 @@ impl ShellView {
                         }),
                 )
             })
-            .child(self.ai_trigger(cx))
-            .child(kit::window_controls(p, window, self.caption_preview).flex_none())
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .h_full()
+                            .window_control_area(WindowControlArea::Drag)
+                            .child(self.probe("titlebar-drag-right")),
+                    )
+                    .child(self.ai_trigger(cx))
+                    .child(kit::window_controls(p, window, self.caption_preview).flex_none()),
+            )
     }
 
     fn eyebrow(&self, eyebrow: &Eyebrow) -> Div {
@@ -3242,12 +3273,19 @@ impl ShellView {
 
     fn row_slot(row: Stateful<Div>, look: Option<RowLook>, lift: f32) -> AnyElement {
         if look.is_none() && lift == 0. {
-            return row.into_any_element();
+            return div()
+                .w_full()
+                .pl(px(space::S1))
+                .pr(px(space::S3))
+                .child(row)
+                .into_any_element();
         }
         let (height, opacity) = look.map_or((1., 1.), |l| (l.height, l.opacity));
         div()
             .w_full()
             .h(px(desktop::ROW))
+            .pl(px(space::S1))
+            .pr(px(space::S3))
             .flex_none()
             .child(
                 div()
@@ -3364,6 +3402,7 @@ impl ShellView {
         p: &Palette,
         task: &TaskRow,
         chips: Chips,
+        show_my_day: bool,
         room: f32,
         mark: Option<(f32, AnyElement)>,
         window: &Window,
@@ -3384,6 +3423,7 @@ impl ShellView {
                     kit::chip_min_width(window),
                 )
             }),
+            my_day: (show_my_day && task.my_day).then_some(component::ICON_SMALL),
             steps: steps.as_ref().map(|(_, n, label)| {
                 (
                     kit::meter_width(*n),
@@ -3408,6 +3448,7 @@ impl ShellView {
         );
         let has_meta = fit.chip.zip(with_collection).is_some()
             || mark.is_some()
+            || fit.my_day
             || steps.as_ref().is_some_and(|_| fit.meter || fit.count)
             || fit.mail
             || fit.tags.shown > 0
@@ -3434,6 +3475,21 @@ impl ShellView {
                     m.child(kit::chip(t, &task.list, w).w(px(width)))
                 })
                 .children(mark.map(|(_, mark)| mark))
+                .when(fit.my_day, |m| {
+                    m.child(
+                        div()
+                            .id(SharedString::from(format!("row-my-day-{}", task.id)))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .tooltip(kit::tooltip(*p, "In My Day"))
+                            .child(kit::icon(
+                                Icon::SunFilled,
+                                component::ICON_SMALL,
+                                if task.done { p.ink_3 } else { p.sun_ink },
+                            )),
+                    )
+                })
                 .when_some(
                     steps.filter(|_| fit.meter || fit.count),
                     |m, (d, n, label)| {
@@ -3480,7 +3536,7 @@ impl ShellView {
         let id = task.id;
         let bulk_selected = room.is_some() && self.multi.contains(id);
         let selected = selected || bulk_selected;
-        let p = &self.palette.for_task_row(bulk_selected);
+        let p = &self.palette.for_task_row(selected);
         let t = self.theme;
         let overdue = matches!(task.due, Due::Overdue(_));
         // The trailing columns keep their places from the right edge, but empty ones to the left of every
@@ -3527,7 +3583,8 @@ impl ShellView {
                 self.row_status_mark(stage, selected, room.map(|r| (r, id)), p, cx),
             )
         });
-        let meta = Self::meta(p, task, chips, meta_width, mark, window);
+        let show_my_day = self.shell.room.key != RoomKey::Smart(model::Smart::MyDay);
+        let meta = Self::meta(p, task, chips, show_my_day, meta_width, mark, window);
         let compact_two_line = meta.is_some() && meta_width > title_width;
         let check = match look {
             Some(l) => kit::checkbox_at(
@@ -3639,7 +3696,8 @@ impl ShellView {
             .flex()
             .items_center()
             .gap(px(desktop::ROW_GAP))
-            .px(px(desktop::LIST_PAD_X))
+            .pl(px(desktop::LIST_PAD_X - space::S1))
+            .pr(px(desktop::LIST_PAD_X - space::S3))
             .border_b_1()
             .border_color(p.line)
             .child(check);
@@ -5049,11 +5107,14 @@ impl ShellView {
             Stop::ActivityFilter | Stop::ActivityRefresh | Stop::ActivityMore => {
                 self.has_activity_stop(stop)
             }
+            Stop::DetailMyDay => {
+                self.repeat_target().is_some()
+                    && !self.shell.detail.as_ref().is_some_and(|d| d.my_day_locked)
+            }
             Stop::Notes
             | Stop::Due
             | Stop::Repeat
             | Stop::Reminder
-            | Stop::DetailMyDay
             | Stop::DetailImportant
             | Stop::Attachment(FileControl::Add) => self.repeat_target().is_some(),
             Stop::Attachment(control) => self.attachment_ui.rows.contains_key(&control),
@@ -5666,6 +5727,81 @@ mod tests {
             let view = shell.read(cx);
             assert!(!view.ui.header_collapsed);
             assert!(!view.header_collapse.is_collapsed());
+        });
+    }
+
+    #[gpui::test]
+    fn titlebar_filter_selects_text_clears_and_is_outside_window_drag(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use std::rc::Rc;
+
+        use gpui::{Modifiers, MouseButton, point, px};
+
+        use crate::store::Store;
+        use crate::theme;
+
+        cx.update(|cx| cx.bind_keys(super::key_bindings()));
+        let mut f = fixtures::my_day();
+        f.ui.filter = "roadmap".into();
+        let (shell, cx) = cx.add_window_view(|window, cx| {
+            let mut view = super::ShellView::new(
+                Rc::new(Store::fixture(&f)),
+                f.ui,
+                theme::Theme::Light,
+                None,
+                window,
+                cx,
+            );
+            view.still();
+            view
+        });
+        cx.run_until_parked();
+
+        // Neither titlebar drag zone may overlap the filter box or its clear button.
+        let (filter_box, clear_center, left_drag, right_drag) = cx.update(|_, cx| {
+            let view = shell.read(cx);
+            let probes = view.probes.borrow();
+            (
+                *probes.get("filter-box").expect("filter-box bounds"),
+                probes
+                    .get("clear-filter")
+                    .expect("clear-filter bounds")
+                    .center(),
+                *probes.get("titlebar-drag-left").expect("left drag bounds"),
+                *probes
+                    .get("titlebar-drag-right")
+                    .expect("right drag bounds"),
+            )
+        });
+        assert!(!left_drag.intersects(&filter_box));
+        assert!(!right_drag.intersects(&filter_box));
+        assert!(filter_box.contains(&clear_center));
+
+        // Dragging across the filter input selects text.
+        let input_start = point(filter_box.left() + px(30.), filter_box.center().y);
+        let input_end = point(filter_box.left() + px(110.), filter_box.center().y);
+        let mods = Modifiers::none();
+        cx.simulate_mouse_move(input_start, None, mods);
+        cx.simulate_mouse_down(input_start, MouseButton::Left, mods);
+        cx.simulate_mouse_move(input_end, Some(MouseButton::Left), mods);
+        cx.simulate_mouse_up(input_end, MouseButton::Left, mods);
+        cx.run_until_parked();
+        let selected = cx.update(|_, cx| shell.read(cx).filter.read(cx).selected_range());
+        assert!(
+            !selected.is_empty(),
+            "dragging across filter should select text"
+        );
+
+        // Clicking the clear button clears both the input and the room filter.
+        cx.simulate_mouse_move(clear_center, None, mods);
+        cx.simulate_mouse_down(clear_center, MouseButton::Left, mods);
+        cx.simulate_mouse_up(clear_center, MouseButton::Left, mods);
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let view = shell.read(cx);
+            assert!(view.ui.filter.is_empty());
+            assert!(view.filter.read(cx).content.is_empty());
         });
     }
 }

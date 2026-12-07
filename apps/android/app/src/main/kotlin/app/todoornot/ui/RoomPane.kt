@@ -638,6 +638,7 @@ private fun LazyItemScope.MovingRow(
         fadeOutSpec = null,
     )
     SwipeableTaskRow(t.id, done, t.myDay, enabled = !selecting && !s.ghost && l?.gone != true && !state.signedOut && drag?.picked == null,
+        canToggleMyDay = !t.myDayLocked,
         onSwipe = { onTouchTask(); actions.swipeTask(t.id, state.generation, it) }, onSelect = toggle, modifier = outer,
     ) { rowModifier ->
         TaskRowView(t, selected = !s.ghost && (revealed || t.id == state.selected || t.id in state.bulkIds), checked = done,
@@ -645,6 +646,7 @@ private fun LazyItemScope.MovingRow(
         onImportant = { if (!s.ghost) { onTouchTask(); actions.setImportant(t.id, it) } },
         onOpen = { if (selecting) toggle() else if (!s.ghost) { onTouchTask(); actions.select(t.id) } },
         onActions = toggle, look = l, inert = s.ghost, selecting = selecting, dragHandle = dragHandle,
+            showMyDay = state.room.key != RoomKey.Smart(SmartList.MY_DAY),
             modifier = rowModifier,
         )
     }
@@ -753,7 +755,7 @@ private fun HandoverRow(t: TaskRow, state: UiState, actions: Actions, enabled: B
     val r = LocalDesign.current.room
     val isSelected = t.id in state.bulkIds
     val toggle = { actions.toggleBulk(t.id, state.generation) }
-    Row(modifier.fillMaxWidth().then(if (isSelected) Modifier.background(r.selectionWash).selectionBar(r.accentStrong) else Modifier)
+    Row(modifier.fillMaxWidth().then(if (isSelected) Modifier.background(r.selectionWash).hairline(r.accent, top = true).hairline(r.accent) else Modifier)
         .combinedClickable(enabled = enabled, onLongClickLabel = "Select task", onLongClick = toggle,
             onClick = { if (state.bulk != null) toggle() else actions.select(t.id) })
         .semantics { selected = isSelected }.then(inset), verticalAlignment = Alignment.CenterVertically,

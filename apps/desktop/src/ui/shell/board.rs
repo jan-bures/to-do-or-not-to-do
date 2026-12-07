@@ -1206,25 +1206,22 @@ impl ShellView {
             .flex()
             .flex_col()
             .p(px(board::CARD_PAD))
-            .bg(if selected || placeholder {
-                p.wash
-            } else if bulk {
+            .bg(if selected || bulk {
                 p.selection_wash
+            } else if placeholder {
+                p.wash
             } else {
                 p.raised
             })
             .rounded(px(radius::LG))
             .border(px(elevation::HAIRLINE))
-            .border_color(if cursor || selected || lifted {
+            .border_color(if cursor || selected || bulk || lifted {
                 p.accent
             } else {
                 p.line
             })
             .when(lifted, |d| d.shadow(kit::overlay_shadow(&p)))
-            .child(content)
-            .when((selected || bulk) && !placeholder, |d| {
-                d.child(kit::leading_rail(p.accent_strong, elevation::SELECTION_BAR))
-            });
+            .child(content);
         if let (Some((stage, _)), Some(list)) = (stage, self.board_list()) {
             let geometry = self.board.geometry.clone();
             let dragging = self
@@ -1347,6 +1344,7 @@ impl ShellView {
         let items = fit::MetaItems {
             gap,
             chip: None,
+            my_day: (!row.done && row.my_day).then_some(component::ICON_SMALL),
             steps: steps
                 .as_ref()
                 .map(|(_, n, count)| (kit::meter_width(*n), space::S1, size(ty::COUNT, count))),
@@ -1375,6 +1373,7 @@ impl ShellView {
                 .child(label)
         };
         let has_fields = date.is_some()
+            || (!row.done && row.my_day)
             || steps.is_some()
             || priority > 0
             || row.from_mail
@@ -1405,6 +1404,9 @@ impl ShellView {
                             } else {
                                 el.child(Self::due(p, &row.due))
                             }
+                        })
+                        .when(fit.my_day, |el| {
+                            el.child(kit::icon(Icon::SunFilled, component::ICON_SMALL, p.sun_ink))
                         })
                         .when_some(
                             steps.filter(|_| fit.meter || fit.count),

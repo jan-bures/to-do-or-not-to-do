@@ -84,8 +84,10 @@ test("bulk actions expose one Undo each", async ({ page }) => {
 
   await pickTwo(page);
   await bulk(page).getByRole("button", { name: "Remove from My Day" }).click();
-  await toast("Removed 2 tasks from My Day");
-  for (const n of names) await expect(task(n)).toBeHidden();
+  // The first task is due today, so only the second task leaves My Day.
+  await toast("Removed 1 task from My Day");
+  await expect(task(names[0])).toBeVisible();
+  await expect(task(names[1])).toBeHidden();
   await undo();
   for (const n of names) await expect(task(n)).toBeVisible();
 

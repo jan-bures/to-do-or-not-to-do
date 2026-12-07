@@ -287,8 +287,12 @@ pub fn set_my_day(id: TaskId, date: Option<Date>) -> Command {
 }
 
 /// Adds the task to today's My Day, or takes it out.
+/// Returns `None` when the task is due today, since tasks due today always stay in My Day.
 pub fn toggle_my_day(state: &State, id: TaskId, today: Date) -> Option<Command> {
     let t = state.tasks.get(&id)?;
+    if t.my_day_locked(today) {
+        return None;
+    }
     Some(set_my_day(id, (t.my_day != Some(today)).then_some(today)))
 }
 
@@ -1323,5 +1327,27 @@ mod tests {
         // Drag A before B -> [A, B, C].
         w.run(reorder_step(&w.state, a, b, false).expect("move before b"));
         assert_eq!(order(&w.state), [a, b, c]);
+    }
+
+    #[test]
+    fn toggle_my_day_skips_tasks_due_today() {
+        let mut w = World::new();
+        let list = w.list("Work");
+        let state = w.state.clone();
+        let (id, cmds) = add_task(
+            &state,
+            TaskRoom::List(list),
+            &parsed("File report"),
+            today(),
+            || w.id(),
+        );
+        for c in cmds {
+            w.run(c);
+        }
+        let id = id.expect("id");
+        w.run(set_due(&w.state, id, Some(today())).expect("cmd"));
+        assert_eq!(w.state.tasks[&id].due, Some(today()));
+        assert!(w.state.tasks[&id].in_my_day(today()));
+        assert_eq!(toggle_my_day(&w.state, id, today()), None);
     }
 }
