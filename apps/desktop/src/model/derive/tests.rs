@@ -40,7 +40,10 @@ fn quick_add_progress_reuses_counts_across_frames_until_the_replica_or_day_chang
     assert!(progress.update(&empty, today));
     assert_eq!(progress.counts(), (0, 0));
     assert!(progress.update(&snapshot, today));
+    // Two tasks are due tomorrow, so advancing the calendar puts them into tomorrow's My Day.
     assert!(progress.update(&snapshot, today.tomorrow().expect("tomorrow")));
+    assert_eq!(progress.counts(), (0, 2));
+    assert!(progress.update(&snapshot, "2026-12-25".parse().expect("quiet day")));
     assert_eq!(progress.counts(), (0, 0));
 }
 
@@ -95,7 +98,7 @@ fn the_completed_section_opens_newest_first() {
     );
     assert!(shell.room.completed.iter().all(|r| r.done));
     // Rows are open tasks, then the completed ones.
-    assert_eq!(shell.row_count(), 12);
+    assert_eq!(shell.row_count(), 13);
 }
 
 #[test]
@@ -111,7 +114,7 @@ fn a_task_being_completed_keeps_its_place_until_released() {
     // Without holding, it leaves the open rows at once.
     let gone = f.shell();
     assert!(!gone.room.tasks.iter().any(|r| r.id == vat));
-    assert_eq!(gone.room.summary(), (4, 12, 8));
+    assert_eq!(gone.room.summary(), (4, 13, 9));
     // Held, it stays where it was, shown done, and still counts as open: the counts (and the sun) change
     // when it has left.
     f.ui.holding.insert(vat);
@@ -236,7 +239,7 @@ fn a_task_being_reopened_keeps_its_completed_place_until_released() {
     // Without holding it, it's open at once.
     let open = f.shell();
     assert!(open.room.tasks.iter().any(|r| r.id == landlord));
-    assert_eq!(open.room.summary(), (2, 12, 10));
+    assert_eq!(open.room.summary(), (2, 13, 11));
     // Reopening, it stays first in Completed, drawn done, and still counts as done.
     f.ui.reopening.insert(landlord, at);
     let reopening = f.shell();
@@ -308,7 +311,7 @@ fn the_filter_narrows_rows_with_the_query_language_or_plain_words() {
         "Clear the filter to see every task."
     );
     // The header still counts the whole room.
-    assert_eq!(none.room.summary(), (3, 12, 9));
+    assert_eq!(none.room.summary(), (3, 13, 10));
 }
 
 #[test]
@@ -336,7 +339,7 @@ fn a_deleted_room_falls_back_to_my_day_and_counts_follow_edits() {
             .any(|l| l.id == errands)
     );
     // The milk task left My Day with its list.
-    assert_eq!(shell.room.summary().2, 8);
+    assert_eq!(shell.room.summary().2, 9);
 }
 
 #[test]
@@ -436,7 +439,7 @@ fn smart_list_counts_and_agent_rows() {
     let shell = fixtures::my_day().shell();
     let counts: Vec<Option<u32>> = shell.sidebar.smart.iter().map(|n| n.count).collect();
     // My Day, Important, Planned, All, Completed (open counts; Completed counts finished tasks).
-    assert_eq!(counts[0], Some(9));
+    assert_eq!(counts[0], Some(10));
     assert_eq!(counts[1], Some(3));
     assert!(counts[2].unwrap_or(0) >= 10);
     assert_eq!(counts[5], None);

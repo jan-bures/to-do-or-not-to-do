@@ -391,7 +391,7 @@ pub fn by_name(name: &str) -> Option<Fixture> {
                 .state
                 .tasks
                 .values()
-                .find(|t| t.my_day == Some(f.now.today()) && t.is_done())?
+                .find(|t| t.in_my_day(f.now.today()) && t.is_done())?
                 .id;
             f.moment = Some(Moment::DetailDusk {
                 task,
@@ -1827,7 +1827,7 @@ pub fn finished() -> Fixture {
         .state
         .tasks
         .values()
-        .filter(|t| t.my_day == Some(today) && !t.is_done())
+        .filter(|t| t.in_my_day(today) && !t.is_done())
         .map(|t| t.id)
         .collect();
     for (i, id) in open.into_iter().enumerate() {
@@ -1891,11 +1891,24 @@ fn dusk_one_task(at: u32) -> Fixture {
         .state
         .tasks
         .values()
-        .filter(|t| t.id != one && t.my_day == Some(today))
-        .map(|t| t.id)
+        .filter(|t| t.id != one && t.in_my_day(today))
+        .map(|t| (t.id, t.due == Some(today)))
         .collect();
-    for id in others {
+    for (id, due_today) in others {
         b.run(&owner(), MORNING, Command::SetMyDay { id, date: None });
+        if due_today {
+            b.run(
+                &owner(),
+                MORNING,
+                Command::UpdateTask {
+                    id,
+                    patch: TaskPatch {
+                        due: Some(None),
+                        ..TaskPatch::default()
+                    },
+                },
+            );
+        }
     }
     b.run(&owner(), MORNING, Command::CompleteTask { id: one });
     let mut f = fixture(
@@ -2229,11 +2242,11 @@ mod tests {
     #[test]
     fn my_day_matches_the_mockup() {
         let shell = my_day().shell();
-        assert_eq!(shell.room.summary(), (3, 12, 9));
-        assert_eq!(shell.room.tasks.len(), 9);
+        assert_eq!(shell.room.summary(), (3, 13, 10));
+        assert_eq!(shell.room.tasks.len(), 10);
         assert_eq!(shell.room.completed_count, 3);
         let my_day = &shell.sidebar.smart[0];
-        assert_eq!(my_day.count, Some(9));
+        assert_eq!(my_day.count, Some(10));
         assert_eq!(shell.sidebar.collections.len(), 3);
         let selected = shell
             .selected_task
@@ -2347,7 +2360,7 @@ mod tests {
         f.ui.show_completed = true;
         let shell = f.shell();
         assert!(shell.room.handover().is_none());
-        assert_eq!(shell.nav_tasks().len(), 11);
+        assert_eq!(shell.nav_tasks().len(), 12);
     }
 
     #[test]

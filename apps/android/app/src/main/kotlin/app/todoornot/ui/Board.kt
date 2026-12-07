@@ -370,9 +370,8 @@ private fun BoardCard(task: TaskRow, stage: WorkflowStage, state: UiState, actio
     DisposableEffect(input, task.id) { onDispose { input.cards.remove(task.id) } }
     Box(modifier.rowMotion(look).fillMaxWidth().onGloballyPositioned {
         input.cards[task.id] = BoardInput.Card(task, stage, it.boundsInRoot())
-    }.clip(shape).background(if (selected || origin) r.wash else r.raised)
+    }.clip(shape).background(if (selected) r.selectionWash else if (origin) r.wash else r.raised)
         .border(Tokens.Elevation.HAIRLINE.dp, if (selected) r.accent else r.line, shape)
-        .then(if (selected) Modifier.selectionBar(r.accentStrong) else Modifier)
         .drawBehind {
             val width = Tokens.Elevation.SELECTION_BAR.dp.toPx()
             if (before || after) drawRect(r.accentStrong, Offset(0f, if (before) 0f else size.height - width), Size(size.width, width))
@@ -400,6 +399,7 @@ private fun BoardCard(task: TaskRow, stage: WorkflowStage, state: UiState, actio
                 androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(S.S2.dp),
                     verticalArrangement = Arrangement.spacedBy(S.S1.dp)) {
                     task.due?.let { TaskDate(task, it) }
+                    if (!task.done && task.myDay) Icon("sun-filled", r.sunInk, size = C.ICON_SMALL.dp, label = "In My Day")
                     task.steps?.let { StepMeter(it) }
                     if (task.priority > 0u) Priority(task.priority.toInt())
                     if (task.fromMail) Icon("mail", r.ink3, size = C.ICON_SMALL.dp, label = "From an email")

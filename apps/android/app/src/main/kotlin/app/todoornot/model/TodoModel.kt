@@ -1218,7 +1218,7 @@ class TodoModel(
             ?: return
         when (action) {
             TaskSwipe.COMPLETION -> setDone(id, !(motion.checked(id) ?: task.done), generation)
-            TaskSwipe.MY_DAY -> setMyDay(id, !task.myDay)
+            TaskSwipe.MY_DAY -> if (!task.myDayLocked) setMyDay(id, !task.myDay)
         }
     }
 

@@ -216,7 +216,14 @@ internal fun DetailActionBar(state: UiState, actions: Actions, standalone: Boole
                 modifier = Modifier.size(P.TOUCH.dp), enabled = !state.signedOut)
         }
     }
-    val day: @Composable () -> Unit = { TaskToggleButton(TaskToggle.MY_DAY, detail.myDay, enabled = !state.signedOut) { actions.setMyDay(detail.id, it) } }
+    val day: @Composable () -> Unit = {
+        TaskToggleButton(
+            TaskToggle.MY_DAY,
+            detail.myDay,
+            enabled = !state.signedOut && !detail.myDayLocked,
+            label = if (detail.myDayLocked) "In My Day (due today)" else TaskToggle.MY_DAY.label,
+        ) { actions.setMyDay(detail.id, it) }
+    }
     val star: @Composable () -> Unit = { TaskToggleButton(TaskToggle.IMPORTANT, detail.priority == IMPORTANT, enabled = !state.signedOut) { actions.setImportant(detail.id, it) } }
     val more: @Composable () -> Unit = { IconButton("ellipsis", "Task actions", expanded = menuOpen, modifier = menuModifier, onClick = openMenu) }
     val back: @Composable () -> Unit = { IconButton("chevron-left", "Back") { actions.select(null) } }

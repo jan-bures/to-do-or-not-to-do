@@ -890,6 +890,7 @@ fn completed_label(c: Ctx, id: TaskId) -> Option<String> {
 fn metadata(row: Row, completed: Option<String>) -> impl IntoView {
     let has_meta = completed.is_some()
         || row.due.is_some()
+        || (!row.done && row.my_day)
         || row.steps.is_some()
         || row.priority > 0
         || row.email
@@ -904,6 +905,7 @@ fn metadata(row: Row, completed: Option<String>) -> impl IntoView {
                     {d.text}
                 </span>
             }})}
+            {(!row.done && row.my_day).then(|| view! { <span class="meta-icon meta-my-day" role="img" aria-label="In My Day" title="In My Day">{icon(Icon::SunFilled)}</span> })}
             {row.steps.filter(|_| !row.done).map(|(d, t)| view! { <span class="steps">{bars(d, t)}{format!("{d}/{t}")}</span> })}
             {(!row.done && row.priority > 0).then(|| view! { <span class="board-priority">{"!".repeat(usize::from(row.priority))}</span> })}
             {row.email.then(|| view! { <span class="meta-icon" role="img" aria-label="From an email" title="From an email">{icon(Icon::Mail)}</span> })}

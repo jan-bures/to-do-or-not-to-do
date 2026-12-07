@@ -43,6 +43,7 @@ private fun taskRow(id: String, done: Boolean = false) = TaskRow(
     title = "Task $id",
     done = done,
     myDay = false,
+    myDayLocked = false,
     chip = null,
     due = null,
     priority = 0u,

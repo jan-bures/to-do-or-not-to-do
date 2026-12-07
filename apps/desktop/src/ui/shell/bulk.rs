@@ -353,20 +353,30 @@ impl ShellView {
         &self,
         row: Stateful<Div>,
         selected: bool,
-        bulk: bool,
+        _bulk: bool,
         cursor: bool,
     ) -> Stateful<Div> {
         let p = self.palette;
         row.when(selected, |row| {
             row.relative()
-                .bg(if bulk { p.selection_wash } else { p.wash })
-                .child(kit::leading_rail(p.accent_strong, elevation::SELECTION_BAR))
+                .rounded(px(radius::MD))
+                .bg(p.selection_wash)
+                .border_color(gpui::transparent_black())
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(radius::MD))
+                        .border(px(elevation::HAIRLINE))
+                        .border_color(p.accent),
+                )
         })
         .when(cursor, |row| {
             row.relative().child(
                 div()
                     .absolute()
                     .inset_0()
+                    .rounded(px(radius::MD))
                     .border(px(elevation::HAIRLINE))
                     .border_color(p.selection_check),
             )

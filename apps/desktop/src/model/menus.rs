@@ -1374,11 +1374,14 @@ pub fn task_menu(state: &State, task: TaskId, today: Date) -> Vec<MenuEntry> {
         return Vec::new();
     };
     let done = if t.is_done() { "Reopen" } else { "Complete" };
-    let (sun, my_day) = if t.my_day == Some(today) {
-        (Icon::SunFilled, "Remove from My Day")
-    } else {
-        (Icon::Sun, "Add to My Day")
-    };
+    let my_day_entry = (!t.my_day_locked(today)).then(|| {
+        let (sun, label) = if t.in_my_day(today) {
+            (Icon::SunFilled, "Remove from My Day")
+        } else {
+            (Icon::Sun, "Add to My Day")
+        };
+        item("task-my-day", sun, label, MenuAction::ToggleMyDay(task))
+    });
     let (star, important) = if t.priority == Priority::High {
         (Icon::StarFilled, "Remove importance")
     } else {
@@ -1410,14 +1413,16 @@ pub fn task_menu(state: &State, task: TaskId, today: Date) -> Vec<MenuEntry> {
             ..i
         },
     );
-    vec![
-        item(
-            "task-done",
-            Icon::CircleCheck,
-            done,
-            MenuAction::ToggleDone(task),
-        ),
-        item("task-my-day", sun, my_day, MenuAction::ToggleMyDay(task)),
+    let mut entries = vec![item(
+        "task-done",
+        Icon::CircleCheck,
+        done,
+        MenuAction::ToggleDone(task),
+    )];
+    if let Some(entry) = my_day_entry {
+        entries.push(entry);
+    }
+    entries.extend([
         item(
             "task-important",
             star,
@@ -1445,7 +1450,8 @@ pub fn task_menu(state: &State, task: TaskId, today: Date) -> Vec<MenuEntry> {
             "Delete task",
             MenuAction::DeleteTask(task),
         ),
-    ]
+    ]);
+    entries
 }
 
 /// The list picker that moves a task (Move to…): the lists grouped as the sidebar shows them, each
@@ -2766,8 +2772,13 @@ second line"
             .state
             .tasks
             .values()
-            .find(|t| !t.is_done() && f.state.is_live(t.id.into()) && t.my_day == Some(today))
-            .expect("an open task in My Day");
+            .find(|t| {
+                !t.is_done()
+                    && f.state.is_live(t.id.into())
+                    && t.my_day == Some(today)
+                    && !t.my_day_locked(today)
+            })
+            .expect("an open task in My Day that is not due today");
         let id = open.id;
         let menu = task_menu(&f.state, id, today);
         assert_eq!(
@@ -2854,6 +2865,7 @@ second line"
             (true, [Icon::SunFilled, Icon::StarFilled, Icon::Flag]),
         ] {
             let task = f.state.tasks.get_mut(&id).expect("selected task");
+            task.due = None;
             task.my_day = on.then_some(today);
             task.priority = if on { Priority::High } else { Priority::Normal };
             let menu = task_menu(&f.state, id, today);
@@ -2866,6 +2878,14 @@ second line"
                 expected,
             );
         }
+        // When due today, the task stays in My Day automatically so ToggleMyDay is omitted.
+        f.state.tasks.get_mut(&id).expect("selected task").due = Some(today);
+        let due_today_menu = task_menu(&f.state, id, today);
+        assert!(
+            !actions(&due_today_menu)
+                .iter()
+                .any(|a| matches!(a, MenuAction::ToggleMyDay(_)))
+        );
     }
 
     #[test]

@@ -703,7 +703,7 @@ proptest! {
                 for &(id, g) in &generated {
                     let done_days = g.done_days_ago.filter(|_| released || !g.held);
                     let matches = !g.deleted && match key {
-                        RoomKey::Smart(MyDay) => g.my_day,
+                        RoomKey::Smart(MyDay) => g.my_day || g.due_in == Some(0),
                         RoomKey::Smart(Important) => g.important,
                         RoomKey::Smart(Planned) => g.due_in.is_some(),
                         RoomKey::Smart(All) => true,

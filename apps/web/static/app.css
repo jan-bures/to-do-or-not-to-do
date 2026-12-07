@@ -574,8 +574,6 @@ a {
 
 /* Leading marks sit inside the surface, clear of its corners and any focus outline. */
 .nav-item:is(.active, .contains-active)::before,
-:is(.row, .handover-task).selected::before,
-.board-card:is(.selected, .bulk-selected)::before,
 .timeline-lane.selected .timeline-task::before,
 .timeline-lane[data-stage="in-progress"]:not(.overdue) .timeline-bar::before,
 .timeline-lane.cross-list .timeline-bar::before {
@@ -2176,7 +2174,10 @@ button:is([aria-pressed="false"], [aria-selected="false"]) > .picker-tick { visi
 
 .row.selected,
 .handover-task.selected {
-  background: var(--color-wash);
+  --color-ink-3: var(--color-ink-2);
+  --color-check-selected: var(--color-selection-check);
+  background: var(--color-selection-wash);
+  box-shadow: inset 0 var(--hairline) 0 var(--color-accent), inset 0 calc(-1 * var(--hairline)) 0 var(--color-accent);
 }
 
 .bulk-selected.selected {
@@ -2251,6 +2252,14 @@ button:is([aria-pressed="false"], [aria-selected="false"]) > .picker-tick { visi
 .meta-icon {
   display: inline-flex;
   flex: none;
+  color: var(--color-ink-3);
+}
+
+.meta-icon.meta-my-day {
+  color: var(--color-sun-ink);
+}
+
+.row.done .meta-icon.meta-my-day {
   color: var(--color-ink-3);
 }
 
@@ -4425,11 +4434,11 @@ a.source:hover {
   gap: var(--board-card-gap);
 }
 .board-card:hover { border-color: var(--color-line-strong); }
-.board-card.selected { background: var(--color-wash); border-color: var(--color-accent); }
-.board-card.bulk-selected { background: var(--color-selection-wash); }
+.board-card.selected,
+.board-card.bulk-selected { background: var(--color-selection-wash); border-color: var(--color-accent); }
 .board-card-head { display: flex; align-items: flex-start; gap: var(--space-2); }
 .board-card.overdue:not(.done) .check { box-shadow: inset 0 0 0 var(--component-checkbox-ring) var(--color-danger); }
-.board-card.selected.done .check { background: var(--color-check-selected); box-shadow: inset 0 0 0 var(--component-checkbox-ring) var(--color-check-selected); }
+.board-card.selected.done .check { background: var(--color-selection-check); box-shadow: inset 0 0 0 var(--component-checkbox-ring) var(--color-selection-check); }
 .board-card.completing .check { animation: check-fill var(--duration-check-fill) var(--ease-pop) both; }
 .board-title {
   flex: 1;

@@ -189,21 +189,27 @@ pub fn tools(state: &State, ids: &[TaskId], today: Date) -> Vec<Tool> {
     if tasks.len() < 2 {
         return Vec::new();
     }
-    vec![
+    let mut out = vec![
         Tool::Apply(BulkTaskAction::Completion {
             done: tasks.iter().any(|t| !t.is_done()),
         }),
         Tool::Apply(BulkTaskAction::Important {
             on: tasks.iter().any(|t| t.priority != Priority::High),
         }),
-        Tool::Apply(BulkTaskAction::MyDay {
+    ];
+    if tasks.iter().any(|t| !t.in_my_day(today)) {
+        out.push(Tool::Apply(BulkTaskAction::MyDay {
             day: today,
-            on: tasks.iter().any(|t| t.my_day != Some(today)),
-        }),
-        Tool::Move,
-        Tool::Due,
-        Tool::Apply(BulkTaskAction::Delete),
-    ]
+            on: true,
+        }));
+    } else if tasks.iter().any(|t| !t.my_day_locked(today)) {
+        out.push(Tool::Apply(BulkTaskAction::MyDay {
+            day: today,
+            on: false,
+        }));
+    }
+    out.extend([Tool::Move, Tool::Due, Tool::Apply(BulkTaskAction::Delete)]);
+    out
 }
 
 #[must_use]
@@ -321,6 +327,48 @@ mod tests {
         assert_eq!(action, BulkTaskAction::Completion { done: true });
         assert_eq!(label, "Completed 1 task");
         assert!(!can_move(&state, &ids, list));
+
+        // Tasks due today are already in My Day and cannot be removed: when every selected task
+        // is due today, the My Day bulk tool is omitted.
+        let c = TaskId::from_uuid(Uuid::from_u128(3));
+        let mut due_a = NewTask::new(c, list, "Due today 1");
+        due_a.due = Some(today);
+        let d = TaskId::from_uuid(Uuid::from_u128(4));
+        let mut due_b = NewTask::new(d, list, "Due today 2");
+        due_b.due = Some(today);
+        for cmd in [
+            Command::CreateTask(Box::new(due_a)),
+            Command::CreateTask(Box::new(due_b)),
+        ] {
+            for event in decide(&state, &actor, &cmd, Timestamp::UNIX_EPOCH).unwrap() {
+                apply(&mut state, &event).unwrap();
+            }
+        }
+        let due_tools = super::tools(&state, &[c, d], today);
+        assert!(
+            !due_tools
+                .iter()
+                .any(|t| matches!(t, Tool::Apply(BulkTaskAction::MyDay { .. })))
+        );
+        // Mixed with a task explicitly in My Day (not due today): Remove from My Day only touches
+        // the explicitly added task.
+        let mixed_tools = super::tools(&state, &[b, c], today);
+        assert!(mixed_tools.contains(&Tool::Apply(BulkTaskAction::MyDay {
+            day: today,
+            on: false,
+        })));
+        let Some((Command::BulkTasks { tasks, .. }, _)) = batch(
+            &state,
+            &[b, c],
+            BulkTaskAction::MyDay {
+                day: today,
+                on: false,
+            },
+        )
+        .unwrap() else {
+            panic!("expected a batch");
+        };
+        assert_eq!(tasks, [b]);
     }
 
     #[test]

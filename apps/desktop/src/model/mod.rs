@@ -415,6 +415,7 @@ pub struct TaskRow {
     /// 0 to 3 exclamation marks.
     pub priority: u8,
     pub due: Due,
+    pub my_day: bool,
     pub from_mail: bool,
     pub done: bool,
     pub status: Option<todo_core::query::QueryStatus>,
@@ -703,6 +704,7 @@ pub struct Detail {
     pub activity: Vec<todo_client::task_activity::Line>,
     pub done: bool,
     pub my_day: bool,
+    pub my_day_locked: bool,
     pub important: bool,
     pub priority: todo_core::model::Priority,
     pub status: Option<todo_core::query::QueryStatus>,

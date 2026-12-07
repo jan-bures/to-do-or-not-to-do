@@ -72,7 +72,7 @@ impl Drag {
             Destination::List(list) => {
                 state.is_live(list.into()) && self.members.iter().any(|&(_, from)| from != list)
             }
-            Destination::MyDay => self.ids().any(|id| state.tasks[&id].my_day != Some(today)),
+            Destination::MyDay => self.ids().any(|id| !state.tasks[&id].in_my_day(today)),
         }
     }
 
@@ -438,5 +438,21 @@ mod tests {
             },
         );
         assert!(!drag.eligible(&state, Destination::MyDay, today));
+
+        // A task due today is already in My Day, so dragging it onto My Day does nothing.
+        let drag_c = Drag::start(&state, a, &[a]).unwrap();
+        run(&mut state, Command::SetMyDay { id: a, date: None });
+        assert!(drag_c.eligible(&state, Destination::MyDay, today));
+        run(
+            &mut state,
+            Command::UpdateTask {
+                id: a,
+                patch: todo_core::command::TaskPatch {
+                    due: Some(Some(today)),
+                    ..Default::default()
+                },
+            },
+        );
+        assert!(!drag_c.eligible(&state, Destination::MyDay, today));
     }
 }

@@ -2257,3 +2257,75 @@ fn undoing_a_list_move_after_a_reorder_in_the_new_collection_conflicts() {
             .any(|c| matches!(c, FieldChange::ListCollection(_)))
     );
 }
+
+#[test]
+fn tasks_due_today_appear_automatically_in_my_day() {
+    use todo_core::command::BulkTaskAction;
+
+    let mut w = World::new();
+    let list = w.list(None, "Inbox");
+    let today: Date = "2026-11-21".parse().unwrap();
+    let yesterday: Date = "2026-11-20".parse().unwrap();
+    let tomorrow: Date = "2026-11-22".parse().unwrap();
+    let ctx = EvalContext::new("2026-11-21T09:00:00Z".parse().unwrap(), today, 3600);
+
+    let add = |w: &mut World, title: &str, due: Option<Date>| {
+        let id = w.ids.task();
+        let mut nt = NewTask::new(id, list, title);
+        nt.due = due;
+        w.run(Command::CreateTask(Box::new(nt)));
+        id
+    };
+    let due_yesterday = add(&mut w, "Overdue", Some(yesterday));
+    let due_today = add(&mut w, "Due today", Some(today));
+    let due_tomorrow = add(&mut w, "Due tomorrow", Some(tomorrow));
+    let undated = add(&mut w, "Undated", None);
+
+    assert_eq!(titles(&w, &ctx, "my_day"), ["Due today"]);
+    assert!(w.state.tasks[&due_today].in_my_day(today));
+    assert!(w.state.tasks[&due_today].my_day_locked(today));
+    assert!(!w.state.tasks[&due_yesterday].in_my_day(today));
+    assert!(!w.state.tasks[&due_tomorrow].in_my_day(today));
+    assert!(!w.state.tasks[&undated].in_my_day(today));
+
+    // Bulk My Day skips tasks due today in both directions.
+    assert!(
+        BulkTaskAction::MyDay {
+            day: today,
+            on: true,
+        }
+        .change(&w.state.tasks[&due_today])
+        .is_none()
+    );
+    assert!(
+        BulkTaskAction::MyDay {
+            day: today,
+            on: false,
+        }
+        .change(&w.state.tasks[&due_today])
+        .is_none()
+    );
+
+    // Rescheduling away from today removes an auto-included task; moving to today adds it.
+    w.run(Command::UpdateTask {
+        id: due_today,
+        patch: TaskPatch {
+            due: Some(Some(tomorrow)),
+            ..TaskPatch::default()
+        },
+    });
+    assert!(titles(&w, &ctx, "my_day").is_empty());
+
+    w.run(Command::UpdateTask {
+        id: due_tomorrow,
+        patch: TaskPatch {
+            due: Some(Some(today)),
+            ..TaskPatch::default()
+        },
+    });
+    assert_eq!(titles(&w, &ctx, "my_day"), ["Due tomorrow"]);
+
+    // When the calendar advances to tomorrow, tasks due tomorrow automatically enter My Day.
+    let next_ctx = EvalContext::new("2026-11-22T09:00:00Z".parse().unwrap(), tomorrow, 3600);
+    assert_eq!(titles(&w, &next_ctx, "my_day"), ["Due today"]);
+}

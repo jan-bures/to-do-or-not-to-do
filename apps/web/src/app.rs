@@ -2831,6 +2831,7 @@ fn TaskRow(row: Row, phase: Option<Phase>) -> impl IntoView {
                     <span class="due-slot">{due_view("due")}</span>
                     {row.chip.clone().map(|ch| chip(ch.label, ch.hue))}
                     {phase.is_none().then(|| view! { <workflow::RowStatus id=id/> })}
+                    {(row.my_day && c.room.get_untracked() != RoomId::Smart("my_day")).then(|| view! { <span class="meta-icon meta-my-day" title="In My Day" aria-label="In My Day" role="img">{icon(Icon::SunFilled)}</span> })}
                     {row.steps.map(|(d, t)| view! { <span class="steps">{bars(d, t)}{format!("{d}/{t}")}</span> })}
                     {row.email.then(|| view! { <span class="meta-icon" title="From an email" aria-label="From an email" role="img">{icon(Icon::Mail)}</span> })}
                     {(!full_tags.is_empty()).then(|| view! { <span class="tag" title=full_tags>{tags}</span> })}
@@ -3307,6 +3308,7 @@ fn DetailTop(id: TaskId, detail: Memo<Option<Detail>>) -> impl IntoView {
         c.submit_intent(|state| intent::toggle_important(state, id));
     };
     let my_day = move || detail.with(|d| d.as_ref().is_some_and(|d| d.my_day));
+    let my_day_locked = move || detail.with(|d| d.as_ref().is_some_and(|d| d.my_day_locked));
     let toggle_my_day = move |_| {
         let today = c.now.get_untracked().today();
         c.submit_intent(|state| intent::toggle_my_day(state, id, today));
@@ -3325,9 +3327,15 @@ fn DetailTop(id: TaskId, detail: Memo<Option<Detail>>) -> impl IntoView {
             <button
                 class="icon-button task-toggle my-day-toggle"
                 aria-pressed=move || my_day().to_string()
-                title=move || if my_day() { "Remove from My Day" } else { "Add to My Day" }
+                title=move || if my_day_locked() {
+                    "In My Day (due today)"
+                } else if my_day() {
+                    "Remove from My Day"
+                } else {
+                    "Add to My Day"
+                }
                 aria-label="My Day"
-                disabled=move || c.read_only()
+                disabled=move || c.read_only() || my_day_locked()
                 on:click=toggle_my_day
             >
                 {toggle_icon(Icon::Sun, Icon::SunFilled)}

@@ -460,6 +460,8 @@ pub struct Row {
     pub title: String,
     /// Completed.
     pub done: bool,
+    /// In today's My Day.
+    pub my_day: bool,
     /// The list chip (not shown in the list's own room).
     pub chip: Option<Chip>,
     /// `#tag` names.
@@ -637,6 +639,7 @@ fn row(state: &State, t: &Task, dates: DateLabels, mode: ChipMode) -> Row {
         id: t.id,
         title: t.title.clone(),
         done: t.is_done(),
+        my_day: t.in_my_day(dates.today),
         chip,
         tags,
         email,
@@ -1074,6 +1077,8 @@ pub struct Detail {
     pub attachments: Vec<AttachmentView>,
     /// In My Day today.
     pub my_day: bool,
+    /// Automatically in My Day because it is due today (cannot be toggled off).
+    pub my_day_locked: bool,
     /// The task's priority; high is also shown as Important.
     pub priority: Priority,
     /// The agent that created it.
@@ -1218,7 +1223,8 @@ pub fn detail(state: &State, now: &Now, id: TaskId) -> Option<Detail> {
         tags,
         sources,
         attachments,
-        my_day: t.my_day == Some(today),
+        my_day: t.in_my_day(today),
+        my_day_locked: t.my_day_locked(today),
         priority: t.priority,
         agent: agent_mark(&t.created.by),
         activity: todo_client::task_activity::lines(state, id, now.at),

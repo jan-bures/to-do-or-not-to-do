@@ -248,7 +248,7 @@ impl Predicate {
                     _ => false,
                 }
             }
-            Self::MyDay => task.my_day == Some(ctx.today),
+            Self::MyDay => task.in_my_day(ctx.today),
             Self::Priority { op, level } => op.test(task.priority.cmp(level)),
             Self::Tag(v) => task.tags.iter().any(|t| {
                 state.tags.get(t).is_some_and(|g| {
