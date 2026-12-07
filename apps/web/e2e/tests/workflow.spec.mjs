@@ -266,11 +266,18 @@ for (const scheme of ["light", "dark"]) {
       const selectedCard = card(column(page, "in-progress"), TITLE);
       await selectedCard.click();
       await expect(page.locator("#edit-task-start")).toBeVisible();
-      const rail = await selectedCard.evaluate((el) => {
-        const style = getComputedStyle(el.closest(".board-card"), "::before");
-        return [style.insetInlineStart, style.insetBlockStart, style.insetBlockEnd, style.borderTopLeftRadius];
+      const selectedStyle = await selectedCard.evaluate((el) => {
+        const cardEl = el.closest(".board-card");
+        const style = getComputedStyle(cardEl);
+        const before = getComputedStyle(cardEl, "::before");
+        return {
+          beforeContent: before.content,
+          borderColor: style.borderTopColor,
+          backgroundColor: style.backgroundColor,
+        };
       });
-      expect(rail).toEqual(["4px", "4px", "4px", "4px"]);
+      expect(selectedStyle.beforeContent).toBe("none");
+      expect(selectedStyle.borderColor).not.toBe("rgba(0, 0, 0, 0)");
       await shot("board-detail");
       await tab(page, "List").click();
       await page.getByRole("textbox", { name: "Add a task" }).fill("Install hallway sconces");
