@@ -1,7 +1,7 @@
 # Feature matrix
 
 This audit compares what the three clients do with what the server and the domain support. It reflects the
-original audit at `origin/main` 13ea299, read file by file and checked against the desktop gallery and
+original audit at `origin/main` b7e7750, read file by file and checked against the desktop gallery and
 Android Paparazzi images. Later updates include the desktop D1 changes, the Android Timeline, and the
 assistant routes and proposal controls on all three clients.
 
